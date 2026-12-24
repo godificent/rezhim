@@ -233,7 +233,7 @@ input,select{font:inherit;font-size:16px;color:var(--ink)}
 .mb .in{background:var(--pos)}.mb .out{background:var(--k-oneoff)}
 
 nav{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--surface);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px);padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
-nav .in{max-width:540px;margin:0 auto;display:grid;grid-template-columns:repeat(5,1fr)}
+nav .in{max-width:540px;margin:0 auto;display:grid;grid-template-columns:repeat(4,1fr)}
 nav button{padding:9px 0 8px;display:grid;justify-items:center;gap:3px;font-size:12px;color:var(--muted);position:relative;text-align:center}
 nav svg{width:24px;height:24px}
 nav button[aria-current=page]{color:var(--ink);font-weight:600}
@@ -336,7 +336,6 @@ nav .in{max-width:none!important;margin:0 auto!important;padding-right:68px;box-
 <nav><div class="in" id="tabs">
   <button data-tab="sum" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><rect x="3" y="3" width="10" height="11" rx="2"/><rect x="15" y="3" width="6" height="6" rx="2"/><rect x="15" y="11" width="6" height="10" rx="2"/><rect x="3" y="16" width="10" height="5" rx="2"/></svg>Обзор</button>
   <button data-tab="ops"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg>Операции</button>
-  <button class="tabplus" data-act="man" aria-label="Записать трату"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
   <button data-tab="poker"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M12 3c3 4 7 6.5 7 10a4 4 0 0 1-7 2.6A4 4 0 0 1 5 13c0-3.5 4-6 7-10z"/><path d="M12 15.5 10 21h4z"/></svg>Покер</button>
   <button data-tab="inc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V6M6 12l6-6 6 6"/><path d="M4 20h16"/></svg>Доходы</button>
 </div></nav>
@@ -559,7 +558,7 @@ if(typeof module!=='undefined')module.exports=CORE;
 <script>
 /* HUB: the only code shared by both pages. Inlined into index.html (Режим) and money.html (Деньги) by build.py.
    Contract: each store has ONE writer. rezhim-* is written only by Режим, dengi-* and hub-money only by Деньги; the other side reads. */
-const HOST_V='2.0';
+const HOST_V='2.1';
 const HUB=(()=>{
   const R='rezhim-v3',M='hub-money';
   const get=k=>{try{return JSON.parse(localStorage.getItem(k)||'null');}catch(e){return null;}};
@@ -610,7 +609,7 @@ const HUB=(()=>{
 (function(){
 'use strict';
 const PDF_WORKER='pdf.worker.min.js';
-const LS='dengi-v1',LS_PREV='dengi-prev',LS_SEEN='dengi-seen',APP_V='2.0';
+const LS='dengi-v1',LS_PREV='dengi-prev',LS_SEEN='dengi-seen',APP_V='2.1';
 const $=s=>document.querySelector(s),$$=s=>Array.from(document.querySelectorAll(s));
 const pad=n=>String(n).padStart(2,'0');
 const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
@@ -783,7 +782,7 @@ function periodHead(){
 const notMoved=()=>!S.meta.moved&&!S.meta.imports.length;
 const moveHTML=()=>`<div class="news" style="margin-top:0"><h3>Перенеси «Деньги», один раз</h3><ul class="ins"><li>Открой старую иконку «Деньги», шестерёнка, «Скачать бэкап», «Сохранить в Файлы».</li><li>Вернись сюда и выбери этот файл.</li><li>Старую иконку удали, когда суммы совпадут.</li></ul>
     <label class="primary filebtn" style="margin-top:14px">Выбрать файл бэкапа<input type="file" id="bakIn"></label></div>`;
-function emptyHTML(title){if(!notMoved())return `<div class="head"><h1>${title}</h1>${gearBtn()}</div><div class="list"><div class="empty"><b>Пока нет операций</b>Загрузи выписку Kaspi или Freedom или запиши трату плюсом внизу.</div></div><label class="primary filebtn" style="margin-top:14px">Загрузить выписку<input type="file" id="pdfIn" accept="application/pdf,.pdf" multiple></label>`;
+function emptyHTML(title){if(!notMoved())return `<div class="head"><h1>${title}</h1>${gearBtn()}</div><div class="list"><div class="empty"><b>Пока нет операций</b>Загрузи выписку Kaspi или Freedom или <button class="link" data-act="man">запиши трату вручную</button>.</div></div><label class="primary filebtn" style="margin-top:14px">Загрузить выписку<input type="file" id="pdfIn" accept="application/pdf,.pdf" multiple></label>`;
   return `<div class="head"><h1>${title}</h1>${gearBtn()}</div>
     ${moveHTML()}
     <label class="secondary filebtn" style="margin-top:12px">Начать с выписки<input type="file" id="pdfIn" accept="application/pdf,.pdf" multiple></label>`;}
@@ -958,7 +957,7 @@ function newsHTML(){
   let seen='';try{seen=localStorage.getItem(LS_SEEN)||'';}catch(e){}
   if(seen===APP_V)return '';
   return `<div class="news"><h3>Новое в ${APP_V}</h3><ul class="ins">
-    <li>«Деньги» и «Режим» теперь в одной иконке, переключает кружок внизу.</li>
+    <li>Плюс убран. Записать трату руками: шестерёнка, «Записать трату вручную».</li>
     <li>Если банк списал дважды или подписка подорожала, строка появится здесь.</li></ul>
     <button class="secondary" style="margin-top:12px;background:var(--soft)" data-act="newsOk">Понятно</button></div>`;
 }
@@ -1532,6 +1531,7 @@ function settingsSheet(){
   <div class="setgrp"><h3>Загрузить выписку</h3>
     <p class="small" style="margin:0 0 10px">PDF из Kaspi или Freedom за любой период с ${fD(st.start)}. Повторы не задвоятся, правки сохранятся.</p>
     <label class="primary filebtn">Выбрать PDF<input type="file" id="pdfIn" accept="application/pdf,.pdf" multiple></label>
+    <button class="link or" data-act="man">Записать трату вручную</button>
     ${impLog.length?`<div style="margin-top:10px">${impLog.map(l=>`<div class="imp ${l.cls}">${l.html}</div>`).join('')}</div>${impDone?`${unclear().length?`<button class="primary" style="margin-top:12px" data-act="review">Разобрать ${unclear().length} ${pl(unclear().length,'операцию','операции','операций')}</button>`:'<p class="small" style="margin:10px 0 0">Всё понятно, разбирать нечего.</p>'}${impSnap?'<button class="link or" data-act="impUndo">Отменить загрузку</button>':''}`:''}`:''}
     ${imps?`<p class="gtitle" style="margin:14px 0 4px">Загружено</p>${imps}`:''}
   </div>

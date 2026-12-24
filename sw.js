@@ -1,8 +1,8 @@
 /* Режим: the whole app lives in the phone's cache, so it opens with no internet.
    Release = change V here and APP_V in index.html to the same number. Phones pick it up by themselves:
    the page asks for a new sw.js on launch and on every return to the app, and reloads once it is ready. */
-const V='rezhim-2.0';
-const MARK="HOST_V='2.0'",PAGES=['index.html','money.html'];   /* both pages must carry the same mark */
+const V='rezhim-2.1';
+const MARK="HOST_V='2.1'",PAGES=['index.html','money.html'];   /* both pages must carry the same mark */
 const CORE=['manifest.webmanifest','icon.png'];
 const LIBS=['pdf.min.js','pdf.worker.min.js'];            /* big files that do not change between releases: copied from the old cache */
 const LEGACY=['rezhim-1.0'];   /* versions whose page cannot reload itself */

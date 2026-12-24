@@ -268,6 +268,12 @@ nav button.pip.red::after{background:var(--gym)}
 .cal .d.f{background:var(--fly);color:var(--onFly);font-weight:600}
 .cal .d.today::after{content:"";position:absolute;left:50%;bottom:2px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:var(--ink)}
 .cal .d.f.today::after{background:var(--onFly)}
+.cal .d.hr{background:var(--hRot)}.cal .d.hh{background:var(--hHome)}.cal .d.hm{box-shadow:inset 0 0 0 1.5px var(--hMv)}
+.cal .d.f.hr{background:linear-gradient(135deg,var(--fly) 68%,#D8705F 68%)}.cal .d.f.hm{box-shadow:none;background:linear-gradient(135deg,var(--fly) 68%,#6F9BE0 68%)}
+.cal .hrs{grid-column:1/-1;display:flex;justify-content:space-between;gap:10px;color:var(--muted);font-size:12.5px;padding:7px 4px 0;text-align:left}.cal .hrs b{color:var(--ink);font-weight:600}
+.hols{margin:10px 4px 0;font-size:13px;color:var(--muted)}.hols div{display:flex;justify-content:space-between;gap:12px;padding:3px 0}.hols b{color:var(--ink);font-weight:500}.hols span:last-child{flex:none;text-align:right}
+:root{--hRot:rgba(224,72,60,.27);--hHome:rgba(74,140,235,.27);--hMv:rgba(74,140,235,.5)}
+.legend .hr::before{background:var(--hRot)}.legend .hh::before{background:var(--hHome)}.legend .hm::before{box-shadow:inset 0 0 0 1.5px var(--hMv)}
 .legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--muted);margin:8px 4px 0}
 .legend span::before{content:"";display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px}
 .legend .a::before{background:var(--tRot)}.legend .b::before{background:var(--fly)}
@@ -431,7 +437,7 @@ nav .in{max-width:none!important;margin:0 auto!important;padding-right:68px;box-
 <script>
 /* HUB: the only code shared by both pages. Inlined into index.html (Режим) and money.html (Деньги) by build.py.
    Contract: each store has ONE writer. rezhim-* is written only by Режим, dengi-* and hub-money only by Деньги; the other side reads. */
-const HOST_V='2.0';
+const HOST_V='2.1';
 const HUB=(()=>{
   const R='rezhim-v3',M='hub-money';
   const get=k=>{try{return JSON.parse(localStorage.getItem(k)||'null');}catch(e){return null;}};
@@ -600,7 +606,7 @@ function LIB(){const L={},a=(id,name,day,grp,o)=>{L[id]=Object.assign({name,day,
   a('bw_calf','Подъём на носки','rot','Ноги',{bw:true});
   return L;}
 
-function defSettings(){return {rot:{anchor:'2026-09-23',on:14,cycle:28,outTime:'06:20',backTime:'23:50',arriveTime:'02:00',from:'Астана',to:'Атырау',knownUntil:'2026-12-30',limit:108000,buyEarly:60,buyLate:30},goals:{gym:3,pool:2,sauna:4,rot:3},miniSet:{pull:5,push:10,squat:15},poolLen:50,saunaMin:20,u:0};}
+function defSettings(){return {rot:{anchor:'2026-09-23',on:14,cycle:28,outTime:'06:20',backTime:'23:50',arriveTime:'02:00',from:'Астана',to:'Атырау',knownUntil:'2026-12-30',limit:108000,buyEarly:60,buyLate:30,hDay:11,hIn:6,hOut:5},goals:{gym:3,pool:2,sauna:4,rot:3},miniSet:{pull:5,push:10,squat:15},poolLen:50,saunaMin:20,u:0};}
 function defBag(){return {groups:{sauna:[{id:'s1',t:'Шорты хлопковые'},{id:'s2',t:'Полотенце хлопковое, 1-2'},{id:'s3',t:'Шапка для бани'},{id:'s4',t:'Шампунь'},{id:'s5',t:'Крем для лица'}],pool:[{id:'p1',t:'Плавки'},{id:'p2',t:'Очки для плавания'}],gym:[{id:'g1',t:'Кроксы'}]},u:0};}
 function defPack(){return {groups:{bp:[{id:'r1',t:'Ноутбук и всё к нему'},{id:'r2',t:'Трусы'},{id:'r3',t:'Носки'},{id:'r4',t:'Крем для ног'}],bath:[{id:'r5',t:'Пинцет'},{id:'r6',t:'Нить'},{id:'r7',t:'Мелатонин'},{id:'r8',t:'Дезодорант'},{id:'r9',t:'Бритва'},{id:'r10',t:'Беруши'},{id:'r11',t:'Капы'},{id:'r12',t:'Резиновые капы'},{id:'r13',t:'Гель для губ'}],last:[{id:'r14',t:'Powerbank'},{id:'r15',t:'Зарядка от айфона'},{id:'r16',t:'Маска для сна'}]},u:0};}
 function blank(){return {v:3,settings:defSettings(),exercises:{},workouts:{},rw:{},swims:{},saunas:{},trips:{},rotOver:{},lists:{bag:defBag(),pack:defPack()},ticks:{bag:{key:'',checked:{},mode:'pool',fromGym:false,u:0},pack:{key:'',checked:{},u:0}},del:{},meta:{}};}
@@ -811,7 +817,7 @@ function hasData(s){return Object.keys(s.workouts).length+Object.keys(s.rw).leng
 /* ================= offline build: everything lives in this phone =================
    No account, no network. Data is in localStorage of the home-screen app; one snapshot per day
    stays on the phone for undo, and a backup file goes to «Файлы» through the share sheet. */
-const OFFLINE=true,APP_V='2.0';
+const OFFLINE=true,APP_V='2.1';
 const LS_BK='rezhim-lastbackup',SNAP='rezhim-snap-';
 function readLS(k){try{return localStorage.getItem(k);}catch(_){return null;}}
 function bootState(){
@@ -1374,7 +1380,7 @@ function schedHTML(){
   return `<div class="card">${card}</div>
   <div class="mhead"><button data-act="calM" data-v="-1" ${canPrev?'':'disabled'} aria-label="Предыдущий месяц">‹</button><h3>${MON[m]} ${y}</h3><button data-act="calM" data-v="1" ${canNext?'':'disabled'} aria-label="Следующий месяц">›</button></div>
   ${calHTML(y,m)}
-  <div class="legend"><span class="a">на вахте</span><span class="b">перелёт</span></div>
+  ${calLegend(y,m)}
   <p class="gtitle" style="margin-top:22px">Вахты и билеты</p>
   <div class="list">${rows.map(R=>{const cur=(p.st!=='home')&&R.k===p.R.k;
     return `<button class="row" data-act="rotDet" data-v="${R.k}"><span class="nm">${fD(R.start)} – ${fD(R.end)}<small>${[cur?'сейчас':R.start>r.knownUntil?'прогноз':'',R.note?esc(R.note):''].filter(Boolean).join(', ')}</small></span><span class="tks">${R.skip?'<span class="tkc">отпуск</span>':tkChip(R,'out')+tkChip(R,'back')}</span><span class="chev">›</span></button>`;}).join('')}</div>
@@ -1383,13 +1389,42 @@ function schedHTML(){
 }
 function tkChip(R,dir){const s=legStat(R,dir);if(s.cls==='past')return '';const l=dir==='out'?'туда':'обратно';
   return `<span class="tkc ${s.cls}">${l}${s.cls==='ok'?' ✓':s.cls==='late'?' !':''}</span>`;}
+/* ---- holidays of Kazakhstan (law as amended from 1 July 2026) and hours.
+   H: the holiday itself; M: a day off moved here from a weekend. Add a new year here, and its last month to HOL_TO. */
+const HOL_FROM='2026-09',HOL_TO='2027-12';
+const HOL={'2026-10-25':'День Республики','2026-12-16':'День Независимости',
+  '2027-01-01':'Новый год','2027-01-02':'Новый год','2027-01-07':'Рождество','2027-03-08':'Женский день','2027-03-15':'День Конституции',
+  '2027-03-21':'Наурыз','2027-03-22':'Наурыз','2027-03-23':'Наурыз','2027-05-01':'День единства народа','2027-05-07':'День защитника Отечества','2027-05-09':'День Победы',
+  '2027-05-16':'Курбан айт, дата предварительная','2027-07-06':'День столицы','2027-10-25':'День Республики','2027-12-16':'День Независимости'};
+const HOLM={'2026-10-26':'2026-10-25','2027-01-04':'2027-01-02','2027-03-24':'2027-03-21','2027-05-03':'2027-05-01','2027-05-10':'2027-05-09'};
+const holKnown=ym=>ym>=HOL_FROM&&ym<=HOL_TO;
+/* five-day week, 40 hours: working days × 8 */
+function monthNorm(y,m){let h=0;const n=new Date(y,m+1,0).getDate();for(let d=1;d<=n;d++){const x=new Date(y,m,d,12),s=ymd(x);if(x.getDay()%6&&!HOL[s]&&!HOLM[s])h+=8;}return h;}
+function workHours(s){const R=rotOn(s);if(!R)return 0;const r=R0();return s===R.start?r.hIn:s===R.end?r.hOut:r.hDay;}
+function monthHours(y,m){let h=0;const n=new Date(y,m+1,0).getDate();for(let d=1;d<=n;d++)h+=workHours(ymd(new Date(y,m,d,12)));return h;}
+const hNum=h=>String(Math.round(h*10)/10).replace('.',',');
+function holRows(y,m){
+  const n=new Date(y,m+1,0).getDate(),G=[];
+  for(let d=1;d<=n;d++){const s=ymd(new Date(y,m,d,12)),l=G[G.length-1];
+    if(HOL[s]){if(l&&l.n===HOL[s]&&l.b===d-1){l.b=d;l.ds.push(s);}else G.push({a:d,b:d,n:HOL[s],ds:[s]});}
+    else if(HOLM[s])G.push({a:d,b:d,n:'выходной за '+fLong(HOLM[s]),ds:[s],mv:1});}
+  return G.map(g=>{const on=g.ds.filter(s=>rotOn(s)),h=on.reduce((x,s)=>x+workHours(s),0);
+    return `<div><span><b>${g.a}${g.b>g.a?'–'+g.b:''}</b> ${esc(g.n)}</span><span>${!on.length?'дома':g.mv?'обычный день':hNum(h)+' ч × 1,5'}</span></div>`;}).join('');
+}
 function calHTML(y,m){
   const first=new Date(y,m,1,12),off=(first.getDay()+6)%7,n=new Date(y,m+1,0).getDate(),t=today();
   let c=['пн','вт','ср','чт','пт','сб','вс'].map(w=>`<div class="w">${w}</div>`).join('');
   for(let i=0;i<off;i++)c+='<div></div>';
   for(let d=1;d<=n;d++){const s=ymd(new Date(y,m,d,12)),R=rotOn(s),cls=['d'];
-    if(R)cls.push(s===R.start||s===R.end?'f':'r');if(s===t)cls.push('today');c+=`<div class="${cls.join(' ')}">${d}</div>`;}
+    if(R)cls.push(s===R.start||s===R.end?'f':'r');if(HOL[s])cls.push(R?'hr':'hh');else if(HOLM[s])cls.push('hm');if(s===t)cls.push('today');c+=`<div class="${cls.join(' ')}">${d}</div>`;}
+  const ym=ymd(first).slice(0,7),h=monthHours(y,m);
+  c+=`<div class="hrs"><span>${holKnown(ym)?`Норма <b>${monthNorm(y,m)} ч</b>`:'Праздники и норма на '+y+' ещё не внесены'}</span><span>У тебя <b>${hNum(h)} ч</b></span></div>`;
   return `<div class="cal">${c}</div>`;
+}
+function calLegend(y,m){
+  const n=new Date(y,m+1,0).getDate(),k={};for(let d=1;d<=n;d++){const s=ymd(new Date(y,m,d,12)),R=rotOn(s);if(R)k[s===R.start||s===R.end?'b':'a']=1;if(HOL[s])k[R?'hr':'hh']=1;else if(HOLM[s])k.hm=1;}
+  const rows=holRows(y,m);
+  return `<div class="legend">${[['a','на вахте'],['b','перелёт'],['hr','праздник × 1,5'],['hh','праздник дома'],['hm','перенос']].filter(x=>k[x[0]]).map(x=>`<span class="${x[0]}">${x[1]}</span>`).join('')}</div>${rows?`<div class="hols">${rows}</div>`:''}`;
 }
 function rotDetSheet(k){
   const R=rotEff(+k),b=rotBase(+k),r=R0(),LM=HUB.limit(r.limit,R.start),o=S.rotOver[b.key]||{};
@@ -1642,6 +1677,7 @@ function settingsSheet(){
     ${F('rot.on','Дней на вахте','number',r.on,'inputmode="numeric"')}${F('rot.cycle','Полный цикл, дней','number',r.cycle,'inputmode="numeric"')}
     ${F('rot.outTime','Вылет туда','time',r.outTime)}${F('rot.backTime','Вылет обратно','time',r.backTime)}
     ${F('rot.arriveTime','Прилёт домой','time',r.arriveTime)}${F('rot.limit','Лимит на билеты, ₸','number',r.limit,'inputmode="numeric"')}
+    ${F('rot.hDay','Часов в день на вахте','text',hNum(r.hDay),'inputmode="decimal"')}${F('rot.hIn','Часов, прилёт на вахту','text',hNum(r.hIn),'inputmode="decimal"')}${F('rot.hOut','Часов, вылет домой','text',hNum(r.hOut),'inputmode="decimal"')}
     ${F('rot.buyEarly','Брать билеты за, дней','number',r.buyEarly,'inputmode="numeric"')}${F('rot.buyLate','Срочно, если меньше, дней','number',r.buyLate,'inputmode="numeric"')}
     ${F('rot.from','Откуда','text',r.from)}${F('rot.to','Куда','text',r.to)}</div>
   </div>
@@ -1691,9 +1727,8 @@ function welcomeHTML(){
 function newsHTML(){
   if(!hasData(S)||readLS(LS_SEEN)===APP_V)return '';
   return `<div class="card act rot news" style="margin-bottom:14px"><h2>Новое в ${APP_V}</h2><ul>
-  <li>«Деньги» теперь здесь: кружок внизу справа. Старые траты перенеси один раз, там подскажу.</li>
-  <li>График общий: отпуск отмечаешь только в «Вахте».</li>
-  <li>Цену билета можно взять из расходов, лимит с 2027 года 117 325 ₸.</li></ul>
+  <li>В графике праздники Казахстана: на вахте красноватые, дома голубые.</li>
+  <li>Под календарём норма часов месяца и сколько часов у тебя.</li></ul>
   <button class="secondary" style="background:var(--soft)" data-act="newsOk">Понятно</button></div>`;
 }
 function backupNudge(){
@@ -1965,7 +2000,8 @@ document.addEventListener('change',e=>run('change',()=>{
   if(k==='gymDate'||k==='rotDate'||k==='poolDate'){if(el.value)setDate(k,el.value);return;}
   if(k){
     let v=el.value;const parts=k.split('.');
-    if(el.type==='number'||k==='poolLen'){v=Number(v);if(!isFinite(v)||v<0)return;if((k==='rot.on'||k==='rot.cycle')&&v<1)return;if(k==='saunaMin'&&v<1)return;}
+    if(/^rot\.h(Day|In|Out)$/.test(k)){const n=Number(v.trim().replace(',','.'));if(!v.trim()||!(n>=0&&n<=24)){el.value=hNum(R0()[parts[1]]);toast('Часы от 0 до 24');return;}v=n;}
+    else if(el.type==='number'||k==='poolLen'){v=Number(v);if(!isFinite(v)||v<0)return;if((k==='rot.on'||k==='rot.cycle')&&v<1)return;if(k==='saunaMin'&&v<1)return;}
     else if(el.type==='date'){if(!isYmd(v))return;}
     else if(el.type==='time'){if(!/^\d{1,2}:\d{2}$/.test(v))return;}
     else{v=String(v).trim().slice(0,40);if(!v)return;}
