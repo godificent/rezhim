@@ -410,6 +410,11 @@ textarea.out{width:100%;min-height:160px;padding:10px;border-radius:10px;border:
 @media (prefers-reduced-motion:reduce){.panel{animation:none}.toast{transition:none}.sw,.sw::after{transition:none}}
 @media (max-width:360px){.head h1{font-size:30px}.big .n b{font-size:60px}.wk{grid-template-columns:repeat(2,1fr)}.brw,.bhead{grid-template-columns:1fr 64px 64px}}
 
+nav .in{max-width:none!important;margin:0 auto!important;padding-right:68px;box-sizing:border-box;width:min(100%,540px)}
+#hubSw{position:absolute;top:3px;right:max(8px,calc(50% - 262px));width:54px;height:54px;padding:0;border-radius:50%;display:grid;place-items:center;color:#07130F}#hubSw svg{width:27px;height:27px}#hubSw[data-hub=money]{background:#3FC5A8}#hubSw[data-hub=rezhim]{background:#4DB077}#hubSw:active{filter:brightness(.88)}
+.close,.iconbtn,.ar{position:relative}.close::after,.iconbtn::after,.ar::after{content:"";position:absolute;inset:-5px}.aside button{position:relative}.aside button::after{content:"";position:absolute;inset:-8px -10px}
+@view-transition{navigation:auto}::view-transition-group(*){animation-duration:.12s}
+@media (prefers-reduced-motion:reduce){::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}}
 </style>
 </head>
 <body>
@@ -423,6 +428,56 @@ textarea.out{width:100%;min-height:160px;padding:10px;border-radius:10px;border:
 </div></nav>
 <div class="sheet" id="sheet" hidden><div class="scrim" data-act="close"></div><div class="panel" role="dialog" aria-modal="true"><div class="grab"><button class="close" data-act="close" aria-label="Закрыть">✕</button></div><div id="sheetBody"></div></div></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script>
+/* HUB: the only code shared by both pages. Inlined into index.html (Режим) and money.html (Деньги) by build.py.
+   Contract: each store has ONE writer. rezhim-* is written only by Режим, dengi-* and hub-money only by Деньги; the other side reads. */
+const HOST_V='2.0';
+const HUB=(()=>{
+  const R='rezhim-v3',M='hub-money';
+  const get=k=>{try{return JSON.parse(localStorage.getItem(k)||'null');}catch(e){return null;}};
+  const p=s=>{const a=s.split('-').map(Number);return Date.UTC(a[0],a[1]-1,a[2]);},dd=(a,b)=>Math.round((p(b)-p(a))/864e5),add=(s,n)=>new Date(p(s)+n*864e5).toISOString().slice(0,10);
+  /* the one schedule: Режим's settings.rot + rotOver, in the shape Деньги already keeps in meta.settings.rot */
+  function rota(){const s=get(R),r=s&&s.settings&&s.settings.rot;if(!r||!r.anchor||!r.cycle)return null;
+    const o={anchor:r.anchor,on:r.on,cycle:r.cycle,limit:r.limit,skip:{},over:{}};
+    for(const k in s.rotOver||{}){const v=s.rotOver[k];if(v.skip)o.skip[k]=1;if(v.out||v.back)o.over[k]=Object.assign({},v.out&&{out:v.out},v.back&&{back:v.back});}return o;}
+  /* same rule as rotOn() in Режим: the neighbours are checked because changed dates can cross a cycle border */
+  function on(r,t){const k=Math.floor(dd(r.anchor,t)/r.cycle);
+    for(const kk of [k-1,k,k+1]){const st=add(r.anchor,kk*r.cycle),v=(r.over||{})[st]||{};if((r.skip||{})[st])continue;if(t>=(v.out||st)&&t<=(v.back||add(st,r.on)))return true;}return false;}
+  /* Деньги publishes a digest after every save; Режим never parses bank data */
+  const publish=d=>{try{const t=JSON.stringify(d);if(localStorage.getItem(M)!==t)localStorage.setItem(M,t);}catch(e){}};
+  function spend(a,b){const d=get(M);if(!d)return null;let s=0,n=0;const e=b<d.bc?b:d.bc;for(let x=a;x<=e;x=add(x,1)){s+=d.perDay[x]||0;n++;}return n?{sum:Math.round(s),days:n,full:e===b,to:e}:null;}
+  /* tickets paid in the 60 days before a flight and not yet attached to another leg */
+  function tickets(date,taken){const d=get(M);if(!d)return [];return d.tickets.filter(t=>t.date<=date&&dd(t.date,date)<=60&&!taken.includes(t.a)).sort((x,y)=>x.date<y.date?1:-1).slice(0,3);}
+  /* 25 МРП: 108 000 ₸ in 2026, 25 × 4 693 from 2027. A limit typed by hand always wins */
+  const limit=(base,date)=>base===108000&&date>='2027-01-01'?117325:base;
+  /* ---- one backup file for both halves: Режим's own format plus a `dengi` part ---- */
+  const LAST='hub-lastbackup',last=()=>{const n=+localStorage.getItem(LAST);return n>0?n:0;};
+  const validMoney=d=>{try{return !!d&&!!d.meta&&typeof d.meta==='object'&&!!d.tx&&typeof d.tx==='object'&&!Array.isArray(d.tx)&&Object.keys(d.tx).every(m=>/^\d{4}-\d{2}$/.test(m)&&Array.isArray(d.tx[m])&&d.tx[m].every(t=>t&&typeof t.id==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(t.date||'')&&typeof t.a==='number'&&isFinite(t.a)));}catch(e){return false;}};
+  const countMoney=d=>d&&d.tx?Object.values(d.tx).reduce((n,l)=>n+l.length,0):0;
+  let inFile=false;
+  function file(state,money){const o={app:'rezhim',v:3,exportedAt:Date.now(),state:state||get(R)},m=money||get('dengi-v1');inFile=false;if(!o.state)delete o.state;if(m&&validMoney(m)&&(countMoney(m)||(m.meta.pokerLog||[]).length))o.dengi={app:'dengi',v:1,exportedAt:new Date(Date.now()+18e6).toISOString().slice(0,10),meta:m.meta,tx:m.tx},inFile=true;return JSON.stringify(o);}
+  /* «backup exists» is said only when the money really was in the file; returns true when there is money that did not get in */
+  const saved=()=>{if(inFile){try{localStorage.setItem(LAST,String(Date.now()));}catch(e){}return false;}const t=localStorage.getItem('dengi-v1');return !!t&&(!validMoney(get('dengi-v1'))||countMoney(get('dengi-v1'))>0);};
+  const forget=()=>{try{localStorage.removeItem(LAST);}catch(e){}};
+  /* Режим restores both halves; returns a function that puts the money back as it was */
+  function putMoney(d){const K='dengi-v1',was=localStorage.getItem(K),prev=localStorage.getItem('dengi-prev');
+    let o=null;try{o=was&&JSON.parse(was);}catch(e){}
+    if(countMoney(o))try{localStorage.setItem('dengi-prev',JSON.stringify({at:Date.now(),why:'restore',meta:o.meta,tx:o.tx}));}catch(e){}
+    const t=JSON.stringify({meta:d.meta,tx:d.tx});
+    try{localStorage.setItem(K,t);}catch(e){try{localStorage.removeItem('dengi-prev');localStorage.setItem(K,t);}catch(e2){if(was!==null)localStorage.setItem(K,was);if(prev!==null)try{localStorage.setItem('dengi-prev',prev);}catch(_){}throw e2;}}
+    return ()=>{if(was===null)localStorage.removeItem(K);else localStorage.setItem(K,was);if(prev===null)localStorage.removeItem('dengi-prev');else localStorage.setItem('dengi-prev',prev);};}
+  /* called from Деньги while Режим is not loaded, so it is still the only writer at that moment */
+  function addSkip(keys){const s=get(R);if(!s)return false;s.rotOver=s.rotOver||{};keys.forEach(k=>{s.rotOver[k]=Object.assign({},s.rotOver[k],{skip:true,u:Date.now()});});try{localStorage.setItem(R,JSON.stringify(s));return true;}catch(e){return false;}}
+  let save=()=>{};
+  function go(to){const a=document.activeElement;if(a&&a.blur)a.blur();if(save()===false)return;location.replace(to==='money'?'money.html':'./');}
+  const I={money:'<path d="M5 4.5h14M5 9.5h14M12 9.5V20"/>',rezhim:'<path d="M6.5 7v10M17.5 7v10M3.5 9.5v5M20.5 9.5v5M6.5 12h11"/>'};
+  /* the circle at the right end of the tab row: one tap to the other half */
+  function bar(me){const to=me==='money'?'rezhim':'money',b=document.createElement('button');b.id='hubSw';b.dataset.hub=to;b.setAttribute('aria-label',to==='money'?'Открыть «Деньги»':'Открыть «Режим»');
+    b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">'+I[to]+'</svg>';
+    document.querySelector('nav').append(b);b.addEventListener('click',()=>go(to));}
+  return {addSkip,forget,rota,on,limit,publish,spend,tickets,go,bar,file,saved,last,validMoney,countMoney,putMoney,onSave(f){save=f;}};
+})();
+</script>
 <script>
 (function(){
 'use strict';
@@ -756,7 +811,7 @@ function hasData(s){return Object.keys(s.workouts).length+Object.keys(s.rw).leng
 /* ================= offline build: everything lives in this phone =================
    No account, no network. Data is in localStorage of the home-screen app; one snapshot per day
    stays on the phone for undo, and a backup file goes to «Файлы» through the share sheet. */
-const OFFLINE=true,APP_V='1.1';
+const OFFLINE=true,APP_V='2.0';
 const LS_BK='rezhim-lastbackup',SNAP='rezhim-snap-';
 function readLS(k){try{return localStorage.getItem(k);}catch(_){return null;}}
 function bootState(){
@@ -801,23 +856,23 @@ async function loadBackup(d){const t=readLS(d==='pre'?LS_PRE:SNAP+d);if(!t)throw
 async function backupDaily(){snapshotDaily();}
 
 /* backup file: share sheet on iPhone («Сохранить в Файлы»), plain download elsewhere, text as the last resort */
-function lastBackup(){const n=Number(readLS(LS_BK));return n>0?n:0;}
+function lastBackup(){const n=Number(readLS(LS_BK));return Math.max(n>0?n:0,HUB.last());}
 function setLastBackup(t){try{if(t>lastBackup())localStorage.setItem(LS_BK,String(t));}catch(_){}}
 function backupDue(){if(!hasData(S))return false;const l=lastBackup();return !l||now()-l>7*864e5;}
 function backupAgo(){const l=lastBackup();if(!l)return 'Бэкапа ещё не было';const d=dd(ymd(new Date(l)),today());return 'Последний бэкап '+(d===0?'сегодня':d===1?'вчера':dni(d)+' назад');}
 async function doExport(){
-  const data=JSON.stringify({app:'rezhim',v:3,exportedAt:now(),state:S}),name='rezhim-backup-'+today()+'.json';
+  const data=HUB.file(S),name='rezhim-backup-'+today()+'.json';
   for(const type of ['application/json','text/plain']){
     let file=null;try{file=new File([data],name,{type});}catch(e){break;}
     if(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){
-      try{await navigator.share({files:[file]});setLastBackup(now());toast('Бэкап сохранён');render();if(UI.sheet)renderSheet();return;}
+      try{await navigator.share({files:[file]});const miss=HUB.saved();setLastBackup(now());toast(miss?'Бэкап без «Денег»: их данные не читаются':'Бэкап сохранён');render();if(UI.sheet)renderSheet();return;}
       catch(e){if(e&&e.name==='AbortError')return;break;}
     }
   }
   try{
     const url=URL.createObjectURL(new Blob([data],{type:'application/json'}));const a=document.createElement('a');
     a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);
-    setLastBackup(now());toast('Бэкап скачан');render();if(UI.sheet)renderSheet();return;
+    const miss=HUB.saved();setLastBackup(now());toast(miss?'Бэкап без «Денег»: их данные не читаются':'Бэкап скачан');render();if(UI.sheet)renderSheet();return;
   }catch(e){report(e,'download');}
   UI.exportText=data;if(UI.sheet)renderSheet();else openSheet('settings');toast('Скопируй текст и сохрани в Заметки');
 }
@@ -853,9 +908,11 @@ function tryReload(){
   try{sessionStorage.setItem('rezhim-ui',JSON.stringify({tab:UI.tab,rotSub:UI.rotSub,histSub:UI.histSub,y:window.scrollY}));}catch(_){}
   location.reload();
 }
+HUB.onSave(()=>{if(saveFail){toast('');return false;}if(UI.packEdit)flushAdds('pack',PACK_NAMES);if(UI.bagEdit)flushAdds('bag',BAG_NAMES);const k={};['stash','stashAt','poolD','poolDate','poolAuto','poolEdit','gymDate','gymAuto','gymDay','rotDate','rotAuto','touched','lastDay'].forEach(x=>k[x]=UI[x]);try{sessionStorage.setItem('rezhim-ui',JSON.stringify({tab:UI.tab,rotSub:UI.rotSub,histSub:UI.histSub,y:window.scrollY,hub:k}));}catch(_){}});
 function afterReload(){
   let u=null;try{u=JSON.parse(sessionStorage.getItem('rezhim-ui')||'null');sessionStorage.removeItem('rezhim-ui');}catch(_){}
   if(!u||!VIEWS[u.tab])return;UI.tab=u.tab;if(['sched','train','pack'].includes(u.rotSub))UI.rotSub=u.rotSub;if(['cal','prog'].includes(u.histSub))UI.histSub=u.histSub;
+  if(u.hub){if(u.hub.lastDay===today())Object.assign(UI,u.hub);requestAnimationFrame(()=>window.scrollTo(0,u.y||0));return;}
   setTimeout(()=>{window.scrollTo(0,u.y||0);toast('Обновлено до версии '+APP_V);},60);
 }
 
@@ -1309,7 +1366,7 @@ function schedHTML(){
   else{const R=p.R,n=dd(t,R.start);
     card=`<div class="status"><span class="count"><b>${n}</b><small>${pl(n,'день','дня','дней')}</small></span><div><h2>${n?'До вахты':'Сегодня вылет'}</h2><p>${fDw(R.start)}, ${r.outTime}</p><p>${esc(r.from)} → ${esc(r.to)}</p></div></div>`;}
   const al=tAlerts();
-  if(al.length)card+=`<div class="alerts">${al.map(a=>`<div class="alert ${a.s.cls}"><span class="dot"></span><div class="tx"><b>Билет ${a.dir==='out'?'туда':'обратно'}, ${fLong(a.date)}</b><small>${a.n?dni(a.n)+' до вылета':'вылет сегодня'}</small></div><button class="buy" data-act="buyLeg" data-k="${a.R.key}" data-d="${a.dir}">Куплен</button></div>`).join('')}</div>`;
+  if(al.length)card+=`<div class="alerts">${al.map(a=>`<div class="alert ${a.s.cls}"><span class="dot"></span><div class="tx"><b>Билет ${a.dir==='out'?'туда':'обратно'}, ${fLong(a.date)}</b><small>${a.n?dni(a.n)+' до вылета':'вылет сегодня'}</small></div><button class="buy" data-act="buyLeg" data-k="${a.R.key}" data-d="${a.dir}">Купил</button></div>`).join('')}</div>`;
   if(!UI.calM){const d=new Date();UI.calM=[d.getFullYear(),d.getMonth()];}
   const [y,m]=UI.calM,canPrev=y*12+m>2026*12+8,nowM=new Date(),canNext=y*12+m<nowM.getFullYear()*12+nowM.getMonth()+13;
   const ck=baseK(t),k0=Math.min(p.R.k,rotBase(ck).end>=t||rotEff(ck).end>=t?ck:ck+1),rows=[],far=addDs(t,400);
@@ -1335,19 +1392,20 @@ function calHTML(y,m){
   return `<div class="cal">${c}</div>`;
 }
 function rotDetSheet(k){
-  const R=rotEff(+k),b=rotBase(+k),r=R0(),o=S.rotOver[b.key]||{};
+  const R=rotEff(+k),b=rotBase(+k),r=R0(),LM=HUB.limit(r.limit,R.start),o=S.rotOver[b.key]||{};
   const leg=dir=>{const t=tkOf(R,dir),s=legStat(R,dir),d=legDate(R,dir);
     return `<div class="leg"><div class="lt"><b>${dir==='out'?'Туда':'Обратно'}</b>${s.cls==='past'?'':`<span class="tkc ${s.cls}">${s.cls==='ok'?'куплен':s.text}</span>`}</div>
     <p>${fDw(d)}, ${dir==='out'?r.outTime+', '+esc(r.from)+' → '+esc(r.to):r.backTime+', прилёт '+fDw(arrDate(R))+' в '+r.arriveTime}</p>
     <label class="toggle">Билет куплен<input type="checkbox" class="sw" id="tk_${dir}" data-act="tkBought" data-k="${R.key}" data-d="${dir}" ${t.bought?'checked':''}></label>
     ${t.bought?`<label class="fld" style="margin-top:0">Цена, ₸<input id="tp_${dir}" inputmode="numeric" data-tk="${R.key}" data-d="${dir}" value="${t.price||''}" placeholder="необязательно" autocomplete="off"></label>`:''}</div>`;};
   const c=tripCost(R);let lim='';
-  if(c.known){const left=r.limit-c.tot,full=(c.a&&c.b)||(!c.a&&!c.b);
-    lim=full?`<div class="limit ${left<0?'over':''}">Итого ${money(c.tot)} ₸ из ${money(r.limit)}. ${left>=0?'Остаток '+money(left)+' ₸':'Сверх лимита на '+money(-left)+' ₸'}</div>`
+  if(c.known){const left=LM-c.tot,full=(c.a&&c.b)||(!c.a&&!c.b);
+    lim=full?`<div class="limit ${left<0?'over':''}">Итого ${money(c.tot)} ₸ из ${money(LM)}. ${left>=0?'Остаток '+money(left)+' ₸':'Сверх лимита на '+money(-left)+' ₸'}</div>`
       :`<div class="limit">На ${c.a?'билет обратно':'билет туда'} остаётся ${money(Math.max(0,left))} ₸ лимита</div>`;}
   return `<h2>${fLong(R.start)} – ${fLong(R.end)}</h2><p class="sub">${R.start>r.knownUntil?'Прогноз по циклу, сверь с графиком':'По графику'}${R.changed?', даты изменены':''}</p>
   ${R.skip?'':`<div class="card">${leg('out')}${leg('back')}${lim}</div>
-  <p class="caption">Лимит компании ${money(r.limit)} ₸ на оба билета.</p>`}
+  <p class="caption">Лимит компании ${money(LM)} ₸ на оба билета${LM!==r.limit?', 25 МРП с 2027 года':''}.</p>`}
+  ${(x=>x&&!R.skip?`<p class="caption" id="hubSpend">Потрачено за вахту: ${money(x.sum)} ₸, ${money(x.sum/x.days)} в день${x.full?'':', по '+fD(x.to)}</p>`:'')(HUB.spend(R.start,R.end))}
   <div class="card" style="padding-block:4px"><label class="toggle">Не еду, отпуск<input type="checkbox" class="sw" data-act="rotSkip" data-v="${b.key}" ${R.skip?'checked':''}></label></div>
   <details class="more" ${R.skip?'hidden':R.changed?'open':''}><summary>Изменить даты</summary>
     <label class="fld">Вылет туда<input type="date" id="ovOut" value="${R.start}"></label><label class="fld">Вылет обратно<input type="date" id="ovBack" value="${R.end}"></label>
@@ -1366,9 +1424,10 @@ function notRotSheet(){
   <button class="secondary" data-act="backNow" data-v="${rotBase(R.k).key}">Вернулся раньше</button>`:''}`;
 }
 function priceSheet(v){
-  const [key,dir]=v.split('|'),R=rotEff(baseK(key)),t=tkOf(R,dir),o=tkOf(R,dir==='out'?'back':'out'),lim=R0().limit-(o.bought&&o.price||0);
+  const [key,dir]=v.split('|'),R=rotEff(baseK(key)),t=tkOf(R,dir),o=tkOf(R,dir==='out'?'back':'out'),lim=HUB.limit(R0().limit,R.start)-(o.bought&&o.price||0);
   return `<h2>Билет ${dir==='out'?'туда':'обратно'}, ${fLong(legDate(R,dir))}</h2><p class="sub">Отмечен купленным. На него остаётся ${money(Math.max(0,lim))} ₸ лимита.</p>
   <label class="fld">Цена, ₸<input id="prIn" inputmode="numeric" value="${t.price||''}" autocomplete="off"></label>
+  ${HUB.tickets(legDate(R,dir),Object.values(S.trips).flatMap(x=>[x.out&&x.out.price,x.back&&x.back.price])).map(x=>`<button class="secondary" data-act="prFill" data-v="${x.a}">Из расходов: ${money(x.a)} ₸, ${fLong(x.date)}</button>`).join('')}
   <button class="primary rot" data-act="priceSave" data-v="${esc(v)}">Сохранить</button>
   <button class="secondary" data-act="close">Без цены</button>
   <button class="danger" data-act="unbuy" data-v="${esc(v)}">Ещё не куплен</button>`;
@@ -1606,7 +1665,7 @@ function restoreBlock(){
 function safetyGroup(stTxt){
   if(OFFLINE){
     return `<div class="setgrp"><h3>Сохранность</h3>
-    <p class="sub">Данные только в этом телефоне. Удалишь иконку, удалятся и они.</p>
+    <p class="sub">Данные только в этом телефоне. Удалишь иконку, удалятся и они. В бэкапе сразу «Режим» и «Деньги».</p>
     <p class="sub" style="color:${backupDue()?'var(--sauna)':'var(--muted)'}">${backupAgo()}</p>
     <button class="primary" data-act="export">Сохранить бэкап</button>
     ${UI.exportText&&UI.sheet?`<textarea class="out" readonly id="outTxt">${esc(UI.exportText)}</textarea><button class="primary" data-act="copyOut">Скопировать</button>`:''}
@@ -1623,8 +1682,8 @@ function safetyGroup(stTxt){
 }
 function welcomeHTML(){
   if(!OFFLINE||hasData(S)||S.meta.restoredAt||S.meta.started)return '';
-  return `<div class="card act rot" style="margin-bottom:14px"><h2>Перенос из Claude</h2>
-  <p class="sub" style="margin-top:6px">Восстанови бэкап, и вернутся тренировки, заплывы, вахты, билеты и списки вещей.</p>
+  return `<div class="card act rot" style="margin-bottom:14px"><h2>Восстановить данные</h2>
+  <p class="sub" style="margin-top:6px">Выбери бэкап, и вернутся тренировки, вахты, билеты, списки и «Деньги».</p>
   <button class="primary rot" data-act="restoreOpen">Восстановить из бэкапа</button>
   <button class="textbtn" style="display:block;margin:10px auto 0" data-act="startFresh">Начать с нуля</button></div>`;
 }
@@ -1632,9 +1691,9 @@ function welcomeHTML(){
 function newsHTML(){
   if(!hasData(S)||readLS(LS_SEEN)===APP_V)return '';
   return `<div class="card act rot news" style="margin-bottom:14px"><h2>Новое в ${APP_V}</h2><ul>
-  <li>Кнопка «Я дома» в «Вахте» и «Зале»: отпуск или вернулся раньше. В «Деньгах» отпуск отмечается отдельно, в настройках.</li>
-  <li>День зала можно сменить, он больше не залипает.</li>
-  <li>Кнопка справа от упражнения повторяет прошлый результат.</li></ul>
+  <li>«Деньги» теперь здесь: кружок внизу справа. Старые траты перенеси один раз, там подскажу.</li>
+  <li>График общий: отпуск отмечаешь только в «Вахте».</li>
+  <li>Цену билета можно взять из расходов, лимит с 2027 года 117 325 ₸.</li></ul>
   <button class="secondary" style="background:var(--soft)" data-act="newsOk">Понятно</button></div>`;
 }
 function backupNudge(){
@@ -1710,20 +1769,22 @@ function parseBackup(txt){
   const st=obj(d).app==='rezhim'?obj(d).state:d;
   return st&&typeof st==='object'&&(st.exercises||st.workouts||st.swims)?d:null;
 }
+function notMine(t){return /"app"\s*:\s*"dengi"/.test(String(t).slice(0,400))?'Это бэкап «Денег». Открой «Деньги» кружком внизу и выбери его там':'Это не похоже на копию «Режима»';}
 function backupSummary(d){
   try{const st=looksV2(d)?fromV2(d,d.updatedAt):normalize(obj(d).app==='rezhim'?d.state:d);
     const n=c=>Object.keys(st[c]).length,ex=posU(obj(d).exportedAt)||posU(obj(d).updatedAt);
-    return `В файле: зал ${n('workouts')}, бассейн ${n('swims')}, сауна ${n('saunas')}, вахта ${n('rw')} ${pl(n('rw'),'день','дня','дней')}${ex?', сохранён '+fDw(ymd(new Date(ex))):''}.`;}
+    return `В файле: зал ${n('workouts')}, бассейн ${n('swims')}, сауна ${n('saunas')}, вахта ${n('rw')} ${pl(n('rw'),'день','дня','дней')}${HUB.validMoney(d.dengi)?`, деньги ${HUB.countMoney(d.dengi)} ${pl(HUB.countMoney(d.dengi),'операция','операции','операций')}`:''}${ex?', сохранён '+fDw(ymd(new Date(ex))):''}.`;}
   catch(e){report(e,'summary');return '';}
 }
 function showImpSum(txt){
-  const d=parseBackup(txt);UI.impSum=d?backupSummary(d):(String(txt||'').trim()?'Это не похоже на копию «Режима».':'');UI.arm=null;
+  const d=parseBackup(txt);UI.impSum=d?backupSummary(d):(String(txt||'').trim()?notMine(txt)+'.':'');UI.arm=null;
   const el=$('#impSum');if(el){el.textContent=UI.impSum;el.hidden=!UI.impSum;}
 }
 function doRestore(raw,label){
-  const prev=clone(S);if(hasData(S))try{localStorage.setItem(LS_PRE,JSON.stringify(Object.assign({at:now()},{app:'rezhim',v:3,state:S})));}catch(e){report(e,'pre-restore');}
+  const prev=clone(S);if(hasData(S))try{localStorage.setItem(LS_PRE,JSON.stringify(Object.assign({at:now()},HUB.validMoney(obj(raw).dengi)?JSON.parse(HUB.file(S)):{app:'rezhim',v:3,state:S})));}catch(e){report(e,'pre-restore');}
+  let backMoney=null,noMoney=!!obj(raw).dengi&&!HUB.validMoney(raw.dengi);if(!noMoney&&obj(raw).dengi)try{backMoney=HUB.putMoney(raw.dengi);}catch(e){noMoney=true;report(e,'money restore');}
   restoreFrom(raw);UI.gymDay=null;UI.poolD=null;UI.poolEdit=false;closeSheet();commit();
-  toast('Восстановлено: '+label,()=>{restoreFrom(prev);commit();toast('Вернул как было');});
+  toast(noMoney?'«Режим» восстановлен, «Деньги» нет: нет места или файл повреждён':'Восстановлено: '+label,()=>{restoreFrom(prev);if(backMoney)backMoney();commit();toast('Вернул как было');});
 }
 /* text left in «Добавить» counts when the list is finished */
 function flushAdds(s,names){const l=clone(S.lists[s]);let n=0;Object.keys(names).forEach(k=>{const i=$('#add_'+s+'_'+k),t=i?i.value.trim():'';if(!t)return;i.value='';(l.groups[k]=l.groups[k]||[]).push({id:'i'+uid(),t:t.slice(0,80)});n++;});if(n){l.u=now();S.lists[s]=l;saveLocal();}}
@@ -1737,6 +1798,7 @@ const A={
     const e={ex:v,w:p.e.w,reps:p.e.reps};if(p.e.n)e.n=p.e.n;upsertGym(date,UI.gymDay||dayFor(date),e);
     if(commit())toast('Записано: '+fE(e,x),()=>{restoreRec('workouts',date,was);commit();});
   },
+  prFill(v){$('#prIn').value=v;},
   newsOk(){try{localStorage.setItem(LS_SEEN,APP_V);}catch(e){}render();},
   notRot(){openSheet('notRot');},
   skipNow(v){const was=S.rotOver[v]?clone(S.rotOver[v]):null;setSkip(v,true);closeSheet();UI.gymDay=null;if(UI.rotSub!=='sched'&&UI.tab==='rot')UI.tab='gym';if(commit())toast('Отпуск отмечен, вахта убрана',()=>{restoreRec('rotOver',v,was);commit();});},
@@ -1875,8 +1937,8 @@ const A={
   },
   import(){
     const txt=($('#impTxt').value||'').trim();if(!txt){toast('Выбери файл или вставь текст');return;}
-    const d=parseBackup(txt);if(!d){toast('Это не похоже на копию «Режима»');return;}
-    if(hasData(S)&&UI.arm!=='imp'){UI.arm='imp';const b=$('[data-act=import]');if(b){b.textContent='Точно заменить данные?';b.style.background='var(--gym)';b.style.color='var(--on)';}return;}
+    const d=parseBackup(txt);if(!d){toast(notMine(txt));return;}
+    if((hasData(S)||(obj(d).dengi&&HUB.countMoney(JSON.parse(readLS('dengi-v1')||'null'))>0))&&UI.arm!=='imp'){UI.arm='imp';const b=$('[data-act=import]');if(b){b.textContent='Точно заменить данные?';b.style.background='var(--gym)';b.style.color='var(--on)';}return;}
     UI.arm=null;const ex=posU(obj(d).exportedAt);doRestore(d,'из файла');if(ex)setLastBackup(ex);
   },
   startFresh(){S.meta=Object.assign({},S.meta,{started:now()});saveLocal();render();},
@@ -1943,6 +2005,7 @@ window.addEventListener('unhandledrejection',e=>report(e.reason,'promise'));
 setInterval(()=>{if(document.visibilityState==='hidden')return;if(rollover()||(UI.tab==='rot'&&!UI.sheet&&!UI.packEdit&&!typing()))softRender();},60000);
 
 /* ================= boot ================= */
+HUB.bar('rezhim');
 applyTheme();
 if(!hasData(S))try{localStorage.setItem(LS_SEEN,APP_V);}catch(_){}
 saveLocal();
